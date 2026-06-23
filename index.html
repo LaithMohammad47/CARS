@@ -1,0 +1,1148 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>نظام إدارة قطع السيارات</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0f172a;--bg2:#1e293b;--bg3:#334155;
+  --purple:#6366f1;--purple2:#818cf8;
+  --green:#22c55e;--red:#ef4444;--amber:#f59e0b;--teal:#14b8a6;
+  --text:#f1f5f9;--text2:#94a3b8;--text3:#64748b;
+  --border:#334155;--radius:12px;--radius-sm:8px;
+  --shadow:0 4px 24px rgba(0,0,0,.4);
+}
+html,body{width:100%}
+body{font-family:Arial,sans-serif;background:var(--bg);color:var(--text);direction:rtl;min-height:100vh;display:flex;font-size:14px}
+
+.sidebar{width:240px;min-height:100vh;background:var(--bg2);border-left:1px solid var(--border);display:flex;flex-direction:column;position:sticky;top:0;flex-shrink:0}
+.sidebar-logo{padding:20px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:10px}
+.logo-icon{width:38px;height:38px;background:linear-gradient(135deg,var(--purple),#a855f7);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0}
+.logo-text{font-size:15px;font-weight:800;line-height:1.2}
+.logo-sub{font-size:11px;color:var(--text2)}
+.nav{padding:12px 8px;flex:1}
+.nav-label{font-size:10px;color:var(--text3);letter-spacing:.08em;padding:8px 10px 4px;text-transform:uppercase}
+.nav-item{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:var(--radius-sm);cursor:pointer;color:var(--text2);font-size:13px;font-weight:600;margin-bottom:2px;transition:all .2s;border:none;background:none;width:100%;text-align:right}
+.nav-item:hover{background:rgba(99,102,241,.12);color:var(--purple2)}
+.nav-item.active{background:linear-gradient(135deg,rgba(99,102,241,.25),rgba(139,92,246,.15));color:var(--purple2);border-right:3px solid var(--purple)}
+.nav-icon{font-size:17px;width:22px;text-align:center;flex-shrink:0}
+.badge{background:var(--red);color:#fff;font-size:10px;border-radius:99px;padding:1px 6px;margin-right:auto}
+.sidebar-footer{padding:12px 8px;border-top:1px solid var(--border);font-size:11px;color:var(--text3);text-align:center}
+
+/* MAIN now fills remaining width and content is centered with a sane max-width */
+.main{flex:1;display:flex;flex-direction:column;min-height:100vh;min-width:0}
+.topbar{background:var(--bg2);border-bottom:1px solid var(--border);padding:12px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px;position:sticky;top:0;z-index:100}
+.topbar-title{font-size:16px;font-weight:700}
+.topbar-right{display:flex;align-items:center;gap:10px}
+.topbar-date{font-size:12px;color:var(--text2);background:var(--bg3);padding:5px 10px;border-radius:6px}
+.alert-pill{background:rgba(239,68,68,.15);color:var(--red);font-size:11px;border-radius:99px;padding:4px 10px;font-weight:700;cursor:pointer;border:1px solid rgba(239,68,68,.3);display:flex;align-items:center;gap:4px;animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(239,68,68,.3)}50%{box-shadow:0 0 0 6px rgba(239,68,68,0)}}
+
+/* Content is centered with a max-width so it never hugs one side on wide screens */
+.content{padding:20px;flex:1;overflow-y:auto;width:100%;max-width:1280px;margin:0 auto}
+.page{display:none;animation:fadeIn .3s ease}
+.page.active{display:block}
+@keyframes fadeIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+@keyframes slideIn{from{opacity:0;transform:translateX(-16px)}to{opacity:1;transform:translateX(0)}}
+@keyframes slideUp{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}
+@keyframes slideOut{to{opacity:0;transform:translateY(-10px)}}
+.page-header{margin-bottom:20px}
+.page-title{font-size:22px;font-weight:800}
+.page-sub{font-size:13px;color:var(--text2);margin-top:3px}
+
+/* KPI grid now flexes to fill available width evenly instead of staying narrow */
+.kpi-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:20px;width:100%}
+.kpi-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:16px;position:relative;overflow:hidden;transition:transform .2s,box-shadow .2s;animation:slideIn .4s ease both;min-width:0}
+.kpi-card:hover{transform:translateY(-3px);box-shadow:var(--shadow)}
+.kpi-card::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;background:var(--accent,var(--purple))}
+.kpi-icon{font-size:22px;margin-bottom:8px}
+.kpi-val{font-size:24px;font-weight:800;line-height:1;word-break:break-word}
+.kpi-label{font-size:12px;color:var(--text2);margin-top:4px;font-weight:500}
+.kpi-change{font-size:11px;margin-top:6px;color:var(--text3)}
+
+.card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:16px;margin-bottom:16px;width:100%;min-width:0}
+.card-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;padding-bottom:10px;border-bottom:1px solid var(--border)}
+.card-title{font-size:15px;font-weight:700}
+
+.form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.form-group{display:flex;flex-direction:column;gap:5px;min-width:0}
+.form-group.full{grid-column:1/-1}
+label{font-size:12px;color:var(--text2);font-weight:600}
+.inp{background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius-sm);color:var(--text);padding:9px 12px;font-size:13px;font-family:inherit;width:100%;transition:border .2s,box-shadow .2s;outline:none}
+.inp:focus{border-color:var(--purple);box-shadow:0 0 0 3px rgba(99,102,241,.18)}
+.inp::placeholder{color:var(--text3)}
+textarea.inp{resize:vertical;min-height:70px}
+
+.btn{display:inline-flex;align-items:center;gap:6px;padding:8px 16px;border-radius:var(--radius-sm);border:none;font-size:13px;font-weight:700;cursor:pointer;transition:all .2s;font-family:inherit;white-space:nowrap}
+.btn:active{transform:scale(.97)}
+.btn-primary{background:linear-gradient(135deg,var(--purple),#8b5cf6);color:#fff}
+.btn-primary:hover{filter:brightness(1.12)}
+.btn-success{background:linear-gradient(135deg,var(--green),var(--teal));color:#fff}
+.btn-success:hover{filter:brightness(1.1)}
+.btn-ghost{background:var(--bg3);color:var(--text2);border:1px solid var(--border)}
+.btn-ghost:hover{background:var(--border);color:var(--text)}
+.btn-xs{padding:5px 10px;font-size:11px;border-radius:6px}
+.btn-edit{background:rgba(245,158,11,.15);color:var(--amber);border:1px solid rgba(245,158,11,.3)}
+.btn-del{background:rgba(239,68,68,.12);color:var(--red);border:1px solid rgba(239,68,68,.25)}
+
+.table-wrap{overflow-x:auto;border-radius:var(--radius);border:1px solid var(--border);margin-bottom:8px;width:100%}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{background:rgba(99,102,241,.08);color:var(--text2);font-size:11px;font-weight:700;padding:11px 12px;text-align:right;letter-spacing:.04em;border-bottom:1px solid var(--border)}
+td{padding:10px 12px;border-bottom:1px solid rgba(51,65,85,.5);vertical-align:middle}
+tr:last-child td{border-bottom:none}
+tr:hover td{background:rgba(99,102,241,.04)}
+.qty-low{color:var(--red);font-weight:700;background:rgba(239,68,68,.1);padding:3px 8px;border-radius:5px;display:inline-block}
+.qty-ok{color:var(--green);font-weight:700}
+.empty-row{color:var(--text3);text-align:center;padding:30px;font-style:italic}
+td .actions{display:flex;gap:5px;flex-wrap:wrap}
+
+.pagination{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 4px;flex-wrap:wrap}
+.pagination-info{font-size:12px;color:var(--text2)}
+.pagination-controls{display:flex;align-items:center;gap:4px}
+.page-btn{background:var(--bg3);border:1px solid var(--border);color:var(--text2);font-size:12px;font-weight:700;padding:6px 11px;border-radius:6px;cursor:pointer;transition:all .15s;min-width:34px;text-align:center}
+.page-btn:hover:not(:disabled){background:rgba(99,102,241,.15);color:var(--purple2);border-color:var(--purple)}
+.page-btn.active{background:linear-gradient(135deg,var(--purple),#8b5cf6);color:#fff;border-color:var(--purple)}
+.page-btn:disabled{opacity:.4;cursor:not-allowed}
+.page-dots{color:var(--text3);font-size:12px;padding:0 2px}
+
+.search-bar{display:flex;gap:10px;margin-bottom:16px;align-items:center;flex-wrap:wrap;width:100%}
+.search-wrap{position:relative;flex:1;min-width:180px}
+.search-wrap input{padding-right:36px}
+.search-icon{position:absolute;right:10px;top:50%;transform:translateY(-50%);color:var(--text3);pointer-events:none}
+
+.stats-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:16px;width:100%}
+
+.low-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;width:100%}
+.low-card{background:rgba(239,68,68,.06);border:1px solid rgba(239,68,68,.25);border-radius:var(--radius);padding:14px;border-right:4px solid var(--red);animation:slideIn .3s ease both}
+.low-card-name{font-weight:700;font-size:14px;margin-bottom:4px}
+.low-card-qty{color:var(--red);font-weight:800;font-size:20px}
+.low-card-sub{color:var(--text2);font-size:11px;margin-top:2px}
+
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.65);display:flex;align-items:center;justify-content:center;z-index:1000;animation:fadeIn .2s ease;padding:20px}
+.modal{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);width:100%;max-width:520px;max-height:90vh;overflow-y:auto;box-shadow:var(--shadow);animation:slideUp .25s ease}
+.modal-header{padding:16px 20px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;background:var(--bg2);z-index:1}
+.modal-title{font-size:16px;font-weight:700}
+.modal-close{background:var(--bg3);border:none;color:var(--text2);font-size:18px;cursor:pointer;width:30px;height:30px;border-radius:6px;display:flex;align-items:center;justify-content:center;transition:all .2s}
+.modal-close:hover{background:var(--border);color:var(--text)}
+.modal-body{padding:20px}
+.modal-footer{padding:14px 20px;border-top:1px solid var(--border);display:flex;justify-content:flex-end;gap:8px;position:sticky;bottom:0;background:var(--bg2)}
+
+.profit-preview{background:rgba(34,197,94,.08);border:1px solid rgba(34,197,94,.2);border-radius:var(--radius-sm);padding:10px 14px;font-size:12px;color:var(--text2);margin-top:10px;display:flex;gap:16px}
+.profit-val{color:var(--green);font-weight:700;font-size:14px}
+
+.invoice-box{background:#fff;color:#222;border-radius:var(--radius);padding:24px;font-family:Arial,sans-serif;direction:rtl}
+.invoice-header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:20px;padding-bottom:16px;border-bottom:2px solid #6366f1}
+.invoice-logo{font-size:20px;font-weight:800;color:#6366f1}
+.invoice-meta{text-align:left;font-size:12px;color:#666}
+.invoice-table{width:100%;border-collapse:collapse;margin:16px 0;font-size:13px}
+.invoice-table th{background:#f1f5f9;padding:8px 12px;text-align:right;font-weight:700;color:#334155}
+.invoice-table td{padding:8px 12px;border-bottom:1px solid #e2e8f0}
+.invoice-total-row{display:flex;justify-content:space-between;padding:4px 0;font-size:13px}
+.invoice-total-row.big{font-size:16px;font-weight:800;border-top:2px solid #6366f1;padding-top:8px;margin-top:4px;color:#6366f1}
+
+.toast-wrap{position:fixed;bottom:20px;left:20px;z-index:9999;display:flex;flex-direction:column;gap:8px}
+.toast{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius-sm);padding:10px 14px;font-size:13px;color:var(--text);box-shadow:var(--shadow);animation:slideUp .3s ease;display:flex;align-items:center;gap:8px;min-width:220px}
+.toast.success{border-right:3px solid var(--green)}
+.toast.error{border-right:3px solid var(--red)}
+.toast.info{border-right:3px solid var(--purple)}
+
+.pos-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;width:100%}
+.pos-list-item{padding:10px 12px;border-radius:8px;cursor:pointer;margin-bottom:6px;border:1px solid var(--border);background:var(--bg3);transition:all .15s}
+.pos-list-item:hover{border-color:var(--purple);background:rgba(99,102,241,.08)}
+.pos-list-item.selected{border-color:var(--purple);background:rgba(99,102,241,.15)}
+
+@media(max-width:900px){
+  .kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .form-grid{grid-template-columns:1fr}
+  .sidebar{width:56px}
+  .logo-text,.logo-sub,.nav-label,.nav-text{display:none}
+  .nav-item{justify-content:center;padding:12px}
+  .pos-grid{grid-template-columns:1fr}
+  .stats-row{grid-template-columns:1fr}
+}
+@media(max-width:600px){
+  .kpi-grid{grid-template-columns:1fr 1fr}
+  .content{padding:12px}
+}
+@media print{
+  body > *:not(#invoiceModal){display:none!important}
+  #invoiceModal{display:block!important;position:static;background:none;padding:0}
+  .modal{box-shadow:none;border:none;max-height:none}
+  .modal-header,.modal-footer{display:none}
+}
+</style>
+</head>
+<body>
+
+<div id="toastWrap" class="toast-wrap"></div>
+
+<!-- MODAL: ADD/EDIT PART -->
+<div id="partModal" class="modal-overlay" style="display:none">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title" id="modalTitle">إضافة قطعة جديدة</span>
+      <button class="modal-close" onclick="closeModal()">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-grid">
+        <div class="form-group"><label>اسم القطعة *</label><input class="inp" id="f_name" placeholder="مثال: فلتر الهواء"></div>
+        <div class="form-group"><label>رقم القطعة</label><input class="inp" id="f_code" placeholder="ENG-001"></div>
+        <div class="form-group"><label>نوع السيارة</label><input class="inp" id="f_car" placeholder="تويوتا / هوندا…"></div>
+        <div class="form-group"><label>الموديل</label><input class="inp" id="f_model" placeholder="كامري 2022"></div>
+        <div class="form-group"><label>المورد</label><input class="inp" id="f_supplier" placeholder="اسم المورد"></div>
+        <div class="form-group"><label>سعر الشراء (ر.س) *</label><input class="inp" type="number" id="f_buy" placeholder="0.00" min="0" step="0.01" oninput="updateProfit()"></div>
+        <div class="form-group"><label>سعر البيع (ر.س) *</label><input class="inp" type="number" id="f_sell" placeholder="0.00" min="0" step="0.01" oninput="updateProfit()"></div>
+        <div class="form-group"><label>الكمية *</label><input class="inp" type="number" id="f_qty" placeholder="0" min="0"></div>
+        <div class="form-group"><label>موقع التخزين</label><input class="inp" id="f_loc" placeholder="رف A-3"></div>
+        <div class="form-group full"><label>وصف القطعة</label><textarea class="inp" id="f_desc" placeholder="وصف تفصيلي…"></textarea></div>
+      </div>
+      <div class="profit-preview" id="profitPreview" style="display:none">
+        <div>هامش الربح: <span class="profit-val" id="profitMargin">—</span></div>
+        <div>الربح للوحدة: <span class="profit-val" id="profitUnit">—</span></div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal()">إلغاء</button>
+      <button class="btn btn-primary" onclick="savePart()">💾 حفظ القطعة</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: INVOICE -->
+<div id="invoiceModal" class="modal-overlay" style="display:none">
+  <div class="modal" style="max-width:620px">
+    <div class="modal-header">
+      <span class="modal-title">🧾 الفاتورة</span>
+      <button class="modal-close" onclick="document.getElementById('invoiceModal').style.display='none'">×</button>
+    </div>
+    <div class="modal-body">
+      <div id="invoiceBox" class="invoice-box"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="document.getElementById('invoiceModal').style.display='none'">إغلاق</button>
+      <button class="btn btn-primary" onclick="window.print()">🖨️ طباعة</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: DELETE CONFIRM -->
+<div id="deleteModal" class="modal-overlay" style="display:none">
+  <div class="modal" style="max-width:380px">
+    <div class="modal-header">
+      <span class="modal-title">تأكيد الحذف</span>
+      <button class="modal-close" onclick="document.getElementById('deleteModal').style.display='none'">×</button>
+    </div>
+    <div class="modal-body" style="text-align:center;padding:30px 20px">
+      <div style="font-size:40px;margin-bottom:12px">🗑️</div>
+      <p style="font-size:15px;font-weight:600;margin-bottom:8px">هل أنت متأكد من حذف القطعة؟</p>
+      <p id="deletePartName" style="color:var(--red);font-weight:700;font-size:16px;margin-bottom:8px"></p>
+      <p style="color:var(--text2);font-size:12px">لا يمكن التراجع عن هذا الإجراء</p>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="document.getElementById('deleteModal').style.display='none'">إلغاء</button>
+      <button class="btn btn-xs" id="confirmDeleteBtn" style="background:var(--red);color:#fff;padding:8px 16px;font-size:13px">حذف نهائياً</button>
+    </div>
+  </div>
+</div>
+
+<div style="display:flex;min-height:100vh;width:100%">
+
+<!-- SIDEBAR -->
+<aside class="sidebar">
+  <div class="sidebar-logo">
+    <div class="logo-icon">🔧</div>
+    <div>
+      <div class="logo-text">Abu soos website</div>
+      <div class="logo-sub">إدارة المخزون</div>
+    </div>
+  </div>
+  <nav class="nav">
+    <div class="nav-label">القائمة</div>
+    <button class="nav-item active" onclick="showPage('dash',this)">
+      <span class="nav-icon">📊</span><span class="nav-text">لوحة التحكم</span>
+    </button>
+    <button class="nav-item" onclick="showPage('stock',this)">
+      <span class="nav-icon">📦</span><span class="nav-text">المخزون</span>
+    </button>
+    <button class="nav-item" onclick="showPage('sell',this)">
+      <span class="nav-icon">🛒</span><span class="nav-text">نقطة البيع</span>
+    </button>
+    <button class="nav-item" onclick="showPage('log',this)">
+      <span class="nav-icon">📋</span><span class="nav-text">سجل المبيعات</span>
+    </button>
+    <button class="nav-item" onclick="showPage('alerts',this)">
+      <span class="nav-icon">⚠️</span><span class="nav-text">التنبيهات</span>
+      <span class="badge" id="alertBadge" style="display:none">0</span>
+    </button>
+  </nav>
+  <div class="sidebar-footer">v2.0 © Abu soos site</div>
+</aside>
+
+<!-- MAIN -->
+<div class="main">
+  <div class="topbar">
+    <span class="topbar-title" id="topbarTitle">لوحة التحكم</span>
+    <div class="topbar-right">
+      <span class="topbar-date" id="topDate"></span>
+      <span class="alert-pill" id="alertPill" style="display:none" onclick="showPage('alerts',document.querySelectorAll('.nav-item')[4])">
+        ⚠️ <span id="alertPillN">0</span> تنبيه
+      </span>
+    </div>
+  </div>
+
+  <div class="content">
+
+    <!-- DASHBOARD -->
+    <div id="dash" class="page active">
+      <div class="page-header">
+        <h1 class="page-title">لوحة التحكم</h1>
+        <p class="page-sub" id="dashDateSub"></p>
+      </div>
+      <div class="kpi-grid" id="kpiGrid"></div>
+      <div class="stats-row">
+        <div class="card">
+          <div class="card-header"><span class="card-title">🏆 أكثر القطع مبيعاً</span></div>
+          <div id="topSales"></div>
+        </div>
+        <div class="card">
+          <div class="card-header"><span class="card-title">⚡ آخر المبيعات</span></div>
+          <div id="recentSales"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- INVENTORY -->
+    <div id="stock" class="page">
+      <div class="page-header" style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:10px;margin-bottom:16px">
+        <div>
+          <h1 class="page-title">إدارة المخزون</h1>
+          <p class="page-sub">إضافة وتعديل وحذف قطع السيارات</p>
+        </div>
+        <button class="btn btn-primary" onclick="openAddModal()">+ إضافة قطعة جديدة</button>
+      </div>
+      <div class="search-bar">
+        <div class="search-wrap">
+          <span class="search-icon">🔍</span>
+          <input class="inp" id="searchInv" placeholder="ابحث باسم القطعة أو رقمها أو نوع السيارة…" oninput="invPage=1;renderInventory()">
+        </div>
+        <select class="inp" id="filterCar" onchange="invPage=1;renderInventory()" style="width:auto;min-width:140px">
+          <option value="">كل السيارات</option>
+        </select>
+        <select class="inp" id="filterStock" onchange="invPage=1;renderInventory()" style="width:auto;min-width:140px">
+          <option value="">كل المخزون</option>
+          <option value="low">مخزون منخفض (أقل من 5)</option>
+          <option value="out">نفد المخزون</option>
+        </select>
+        <button class="btn btn-ghost" onclick="clearInvFilter()">مسح</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>رقم القطعة</th>
+              <th>الاسم والموديل</th>
+              <th>نوع السيارة</th>
+              <th>المورد</th>
+              <th>سعر الشراء</th>
+              <th>سعر البيع</th>
+              <th>الكمية</th>
+              <th>الموقع</th>
+              <th>الإجراءات</th>
+            </tr>
+          </thead>
+          <tbody id="invBody"></tbody>
+        </table>
+      </div>
+      <div id="invFooter" style="padding:8px 4px;font-size:12px;color:var(--text2)"></div>
+      <div id="invPagination" class="pagination"></div>
+    </div>
+
+    <!-- POS / SELL -->
+    <div id="sell" class="page">
+      <div class="page-header">
+        <h1 class="page-title">نقطة البيع</h1>
+        <p class="page-sub">تسجيل عملية بيع وإصدار فاتورة</p>
+      </div>
+      <div class="pos-grid">
+        <div class="card">
+          <div class="card-header"><span class="card-title">🔍 اختر القطعة</span></div>
+          <div class="search-wrap" style="margin-bottom:10px">
+            <span class="search-icon">🔍</span>
+            <input class="inp" id="posSearch" placeholder="ابحث عن القطعة…" oninput="renderPosList()">
+          </div>
+          <div id="posList" style="max-height:340px;overflow-y:auto"></div>
+        </div>
+        <div class="card">
+          <div class="card-header"><span class="card-title">🧾 تفاصيل البيع</span></div>
+          <div id="posSelected" style="margin-bottom:14px;color:var(--text2);font-size:13px;min-height:56px">لم تختر قطعة بعد</div>
+          <div class="form-grid" style="grid-template-columns:1fr;gap:10px;margin-bottom:12px">
+            <div class="form-group">
+              <label>اسم العميل (اختياري)</label>
+              <input class="inp" id="posCustomer" placeholder="اسم العميل">
+            </div>
+            <div class="form-group">
+              <label>الكمية المباعة</label>
+              <input class="inp" type="number" id="posQty" placeholder="1" min="1" value="1" oninput="updatePosTotals()">
+            </div>
+          </div>
+          <div id="posTotals" style="margin-bottom:14px;display:none">
+            <div style="display:flex;justify-content:space-between;padding:9px 14px;background:var(--bg3);border-radius:8px;margin-bottom:6px;font-size:13px">
+              <span style="color:var(--text2)">الإجمالي</span>
+              <span style="font-weight:800" id="posTotal">0د.ا</span>
+            </div>
+            <div style="display:flex;justify-content:space-between;padding:9px 14px;background:rgba(34,197,94,.08);border-radius:8px;border:1px solid rgba(34,197,94,.2);font-size:13px">
+              <span style="color:var(--text2)">الربح المتوقع</span>
+              <span style="font-weight:800;color:var(--green)" id="posProfit">0د.ا</span>
+            </div>
+          </div>
+          <button class="btn btn-success" style="width:100%;justify-content:center;padding:13px;font-size:15px" onclick="completeSale()">
+            ✅ إتمام البيع وإصدار الفاتورة
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- SALES LOG -->
+    <div id="log" class="page">
+      <div class="page-header">
+        <h1 class="page-title">سجل المبيعات</h1>
+        <p class="page-sub">جميع عمليات البيع مع إمكانية البحث والتصفية</p>
+      </div>
+      <div class="search-bar">
+        <div class="search-wrap">
+          <span class="search-icon">🔍</span>
+          <input class="inp" id="searchLog" placeholder="ابحث برقم الفاتورة أو اسم القطعة…" oninput="logPage=1;renderLog()">
+        </div>
+        <input class="inp" type="date" id="logFrom" onchange="logPage=1;renderLog()" style="width:auto" title="من تاريخ">
+        <input class="inp" type="date" id="logTo" onchange="logPage=1;renderLog()" style="width:auto" title="إلى تاريخ">
+        <button class="btn btn-ghost" onclick="clearLogFilter()">مسح</button>
+        <button class="btn btn-ghost" onclick="exportCSV()">⬇️ تصدير CSV</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>رقم الفاتورة</th>
+              <th>التاريخ</th>
+              <th>العميل</th>
+              <th>القطعة</th>
+              <th>الكمية</th>
+              <th>سعر البيع</th>
+              <th>الإجمالي</th>
+              <th>الربح</th>
+              <th>الفاتورة</th>
+            </tr>
+          </thead>
+          <tbody id="logBody"></tbody>
+        </table>
+      </div>
+      <div id="logFooter" style="padding:8px 4px;font-size:12px;color:var(--text2)"></div>
+      <div id="logPagination" class="pagination"></div>
+    </div>
+
+    <!-- ALERTS -->
+    <div id="alerts" class="page">
+      <div class="page-header">
+        <h1 class="page-title">⚠️ تنبيهات المخزون</h1>
+        <p class="page-sub">القطع التي تحتاج إعادة تعبئة (أقل من 5 وحدات)</p>
+      </div>
+      <div class="low-grid" id="lowGrid"></div>
+      <div id="alertsPagination" class="pagination"></div>
+    </div>
+
+  </div><!-- /content -->
+</div><!-- /main -->
+</div><!-- /flex wrapper -->
+
+<script>
+/* ═══════════════════════════════════════════════════
+   STATE & STORAGE
+═══════════════════════════════════════════════════ */
+let stock = JSON.parse(localStorage.getItem('ap_stock') || '[]');
+let sales = JSON.parse(localStorage.getItem('ap_sales') || '[]');
+let editIdx = null;
+let deleteIdx = null;
+let posItem = null;
+let invoiceNum = parseInt(localStorage.getItem('ap_inv_num') || '1000');
+
+/* pagination state per table */
+const PAGE_SIZE = 5;
+let invPage = 1, logPage = 1, alertsPage = 1;
+
+function paginate(list, page, perPage = PAGE_SIZE) {
+  const totalPages = Math.max(1, Math.ceil(list.length / perPage));
+  const safePage = Math.min(Math.max(1, page), totalPages);
+  const start = (safePage - 1) * perPage;
+  return {
+    items: list.slice(start, start + perPage),
+    page: safePage,
+    totalPages,
+    total: list.length,
+    start: list.length ? start + 1 : 0,
+    end: Math.min(start + perPage, list.length)
+  };
+}
+
+function renderPagination(containerId, info, onPage) {
+  const el = document.getElementById(containerId);
+  if (!el) return;
+  if (!info.total) { el.innerHTML = ''; return; }
+
+  const { page, totalPages } = info;
+  let btns = '';
+  const addBtn = (p, label, active, disabled) =>
+    `<button class="page-btn${active?' active':''}" ${disabled?'disabled':''} onclick="(${onPage})(${p})">${label}</button>`;
+
+  btns += addBtn(page - 1, '‹', false, page <= 1);
+
+  const pages = [];
+  pages.push(1);
+  for (let p = page - 1; p <= page + 1; p++) if (p > 1 && p < totalPages) pages.push(p);
+  if (totalPages > 1) pages.push(totalPages);
+  const uniq = [...new Set(pages)].sort((a, b) => a - b);
+
+  let prev = 0;
+  uniq.forEach(p => {
+    if (p - prev > 1) btns += `<span class="page-dots">…</span>`;
+    btns += addBtn(p, String(p), p === page, false);
+    prev = p;
+  });
+
+  btns += addBtn(page + 1, '›', false, page >= totalPages);
+
+  el.innerHTML = `
+    <div class="pagination-info">عرض ${info.start}–${info.end} من ${info.total}</div>
+    <div class="pagination-controls">${btns}</div>`;
+}
+
+function save() {
+  localStorage.setItem('ap_stock', JSON.stringify(stock));
+  localStorage.setItem('ap_sales', JSON.stringify(sales));
+  localStorage.setItem('ap_inv_num', String(invoiceNum));
+}
+
+/* ═══════════════════════════════════════════════════
+   TOAST NOTIFICATIONS
+═══════════════════════════════════════════════════ */
+function toast(msg, type = 'info') {
+  const w = document.getElementById('toastWrap');
+  const t = document.createElement('div');
+  t.className = 'toast ' + type;
+  const icons = { success: '✅', error: '❌', info: 'ℹ️' };
+  t.innerHTML = `<span>${icons[type]||''}</span><span>${msg}</span>`;
+  w.appendChild(t);
+  setTimeout(() => {
+    t.style.animation = 'slideOut .3s ease forwards';
+    setTimeout(() => t.remove(), 300);
+  }, 2800);
+}
+
+/* ═══════════════════════════════════════════════════
+   FORMATTING HELPERS
+═══════════════════════════════════════════════════ */
+function fmt(n) {
+  return Number(n).toLocaleString('ar-SA', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + 'د.ا';
+}
+function fmtDate(iso) {
+  return new Date(iso).toLocaleDateString('ar-SA', { year: 'numeric', month: 'short', day: 'numeric' });
+}
+function fmtDateTime(iso) {
+  return new Date(iso).toLocaleString('ar-SA', { dateStyle: 'medium', timeStyle: 'short' });
+}
+
+/* ═══════════════════════════════════════════════════
+   NAVIGATION
+═══════════════════════════════════════════════════ */
+function showPage(id, btn) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  document.querySelectorAll('.nav-item').forEach(b => b.classList.remove('active'));
+  if (btn) btn.classList.add('active');
+  const titles = {
+    dash: 'لوحة التحكم',
+    stock: 'إدارة المخزون',
+    sell: 'نقطة البيع',
+    log: 'سجل المبيعات',
+    alerts: 'تنبيهات المخزون'
+  };
+  document.getElementById('topbarTitle').textContent = titles[id] || '';
+  if (id === 'dash')   renderDash();
+  if (id === 'stock')  renderInventory();
+  if (id === 'sell')   renderPosList();
+  if (id === 'log')    renderLog();
+  if (id === 'alerts') renderAlerts();
+}
+
+/* ═══════════════════════════════════════════════════
+   ADD / EDIT PART MODAL
+═══════════════════════════════════════════════════ */
+function openAddModal() {
+  editIdx = null;
+  document.getElementById('modalTitle').textContent = 'إضافة قطعة جديدة';
+  ['f_name','f_code','f_car','f_model','f_supplier','f_buy','f_sell','f_qty','f_loc','f_desc']
+    .forEach(id => document.getElementById(id).value = '');
+  document.getElementById('profitPreview').style.display = 'none';
+  document.getElementById('partModal').style.display = 'flex';
+}
+
+function openEditModal(i) {
+  editIdx = i;
+  const p = stock[i];
+  document.getElementById('modalTitle').textContent = 'تعديل: ' + p.name;
+  document.getElementById('f_name').value     = p.name     || '';
+  document.getElementById('f_code').value     = p.code     || '';
+  document.getElementById('f_car').value      = p.car      || '';
+  document.getElementById('f_model').value    = p.model    || '';
+  document.getElementById('f_supplier').value = p.supplier || '';
+  document.getElementById('f_buy').value      = p.buy      || '';
+  document.getElementById('f_sell').value     = p.sell     || '';
+  document.getElementById('f_qty').value      = p.qty      || '';
+  document.getElementById('f_loc').value      = p.loc      || '';
+  document.getElementById('f_desc').value     = p.desc     || '';
+  updateProfit();
+  document.getElementById('partModal').style.display = 'flex';
+}
+
+function closeModal() {
+  document.getElementById('partModal').style.display = 'none';
+}
+
+function updateProfit() {
+  const b = parseFloat(document.getElementById('f_buy').value)  || 0;
+  const s = parseFloat(document.getElementById('f_sell').value) || 0;
+  if (b > 0 && s > 0) {
+    document.getElementById('profitMargin').textContent = ((s - b) / b * 100).toFixed(1) + '%';
+    document.getElementById('profitUnit').textContent   = (s - b).toFixed(2) + 'د.ا';
+    document.getElementById('profitPreview').style.display = 'flex';
+  } else {
+    document.getElementById('profitPreview').style.display = 'none';
+  }
+}
+
+function savePart() {
+  const name = document.getElementById('f_name').value.trim();
+  const buy  = parseFloat(document.getElementById('f_buy').value);
+  const sell = parseFloat(document.getElementById('f_sell').value);
+  const qty  = parseInt(document.getElementById('f_qty').value) || 0;
+  if (!name)        { toast('اسم القطعة مطلوب', 'error'); return; }
+  if (!buy || !sell){ toast('أدخل سعر الشراء وسعر البيع', 'error'); return; }
+  if (sell < buy)   { toast('تحذير: سعر البيع أقل من سعر الشراء!', 'error'); }
+
+  const part = {
+    name,
+    buy,
+    sell,
+    qty,
+    code:     document.getElementById('f_code').value.trim(),
+    car:      document.getElementById('f_car').value.trim(),
+    model:    document.getElementById('f_model').value.trim(),
+    supplier: document.getElementById('f_supplier').value.trim(),
+    loc:      document.getElementById('f_loc').value.trim(),
+    desc:     document.getElementById('f_desc').value.trim(),
+    added:    editIdx !== null ? stock[editIdx].added : new Date().toISOString()
+  };
+
+  if (editIdx !== null) {
+    stock[editIdx] = part;
+    toast('تم تحديث القطعة بنجاح ✓', 'success');
+  } else {
+    stock.push(part);
+    toast('تمت إضافة القطعة بنجاح ✓', 'success');
+  }
+  save();
+  closeModal();
+  renderInventory();
+  renderDash();
+  updateAlerts();
+}
+
+/* ═══════════════════════════════════════════════════
+   DELETE PART
+═══════════════════════════════════════════════════ */
+function confirmDelete(i) {
+  deleteIdx = i;
+  document.getElementById('deletePartName').textContent = stock[i].name;
+  document.getElementById('deleteModal').style.display = 'flex';
+  document.getElementById('confirmDeleteBtn').onclick = function() {
+    stock.splice(deleteIdx, 1);
+    save();
+    document.getElementById('deleteModal').style.display = 'none';
+    renderInventory();
+    renderDash();
+    updateAlerts();
+    toast('تم حذف القطعة', 'info');
+  };
+}
+
+/* ═══════════════════════════════════════════════════
+   INVENTORY RENDER
+═══════════════════════════════════════════════════ */
+function renderInventory() {
+  const q  = (document.getElementById('searchInv').value || '').toLowerCase();
+  const fc = document.getElementById('filterCar').value;
+  const fs = document.getElementById('filterStock').value;
+
+  /* rebuild car filter options */
+  const cars = [...new Set(stock.map(p => p.car).filter(Boolean))];
+  const carSel = document.getElementById('filterCar');
+  const prevCar = carSel.value;
+  carSel.innerHTML = '<option value="">كل السيارات</option>' +
+    cars.map(c => `<option value="${c}"${c === prevCar ? ' selected' : ''}>${c}</option>`).join('');
+
+  let list = stock.filter(p => {
+    if (q && ![(p.name||''),(p.code||''),(p.car||''),(p.model||''),(p.supplier||'')]
+      .join(' ').toLowerCase().includes(q)) return false;
+    if (fc && p.car !== fc) return false;
+    if (fs === 'low' && p.qty > 5)  return false;
+    if (fs === 'out' && p.qty !== 0) return false;
+    return true;
+  });
+
+  const tbody = document.getElementById('invBody');
+  if (!list.length) {
+    tbody.innerHTML = `<tr><td colspan="9" class="empty-row">لا توجد نتائج مطابقة</td></tr>`;
+    document.getElementById('invFooter').textContent = '';
+    document.getElementById('invPagination').innerHTML = '';
+    return;
+  }
+
+  const pg = paginate(list, invPage);
+  invPage = pg.page;
+
+  tbody.innerHTML = pg.items.map((p, li) => {
+    const i = stock.indexOf(p);
+    const qtyCell = p.qty <= 0
+      ? `<span class="qty-low">نفد المخزون</span>`
+      : p.qty <= 5
+        ? `<span class="qty-low">${p.qty} ⚠</span>`
+        : `<span class="qty-ok">${p.qty}</span>`;
+    return `<tr style="animation:slideIn .3s ease ${li * 0.03}s both">
+      <td><code style="font-size:11px;color:var(--purple2);background:rgba(99,102,241,.1);padding:2px 6px;border-radius:4px">${p.code || '—'}</code></td>
+      <td>
+        <strong>${p.name}</strong>
+        ${p.model ? `<br><span style="font-size:11px;color:var(--text2)">${p.model}</span>` : ''}
+        ${p.desc  ? `<br><span style="font-size:10px;color:var(--text3)">${p.desc.slice(0,40)}${p.desc.length>40?'…':''}</span>` : ''}
+      </td>
+      <td>${p.car || '—'}</td>
+      <td>${p.supplier || '—'}</td>
+      <td style="color:var(--text2)">${fmt(p.buy)}</td>
+      <td style="color:var(--green);font-weight:700">${fmt(p.sell)}</td>
+      <td>${qtyCell}</td>
+      <td><span style="font-size:11px;color:var(--text3)">${p.loc || '—'}</span></td>
+      <td>
+        <div class="actions">
+          <button class="btn btn-xs btn-edit" onclick="openEditModal(${i})">✏️ تعديل</button>
+          <button class="btn btn-xs btn-del"  onclick="confirmDelete(${i})">🗑️ حذف</button>
+        </div>
+      </td>
+    </tr>`;
+  }).join('');
+
+  document.getElementById('invFooter').textContent =
+    `عرض ${list.length} من ${stock.length} قطعة`;
+  renderPagination('invPagination', pg, 'goInvPage');
+}
+
+function goInvPage(p) { invPage = p; renderInventory(); }
+
+function clearInvFilter() {
+  document.getElementById('searchInv').value = '';
+  document.getElementById('filterCar').value = '';
+  document.getElementById('filterStock').value = '';
+  invPage = 1;
+  renderInventory();
+}
+
+/* ═══════════════════════════════════════════════════
+   POS — POINT OF SALE
+═══════════════════════════════════════════════════ */
+function renderPosList() {
+  const q = (document.getElementById('posSearch').value || '').toLowerCase();
+  const list = stock.filter(p =>
+    p.qty > 0 &&
+    [(p.name||''),(p.code||''),(p.car||'')].join(' ').toLowerCase().includes(q)
+  );
+  const el = document.getElementById('posList');
+  if (!list.length) {
+    el.innerHTML = `<p style="color:var(--text2);font-size:13px;padding:10px 0">لا توجد قطع متاحة</p>`;
+    return;
+  }
+  el.innerHTML = list.map(p => {
+    const i = stock.indexOf(p);
+    const sel = posItem && posItem === p;
+    return `<div class="pos-list-item${sel?' selected':''}" onclick="selectPos(${i})">
+      <div style="font-weight:700;font-size:13px;margin-bottom:4px">${p.name}</div>
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <span style="font-size:11px;color:var(--text2)">${p.car||''}${p.code?' · '+p.code:''}</span>
+        <span style="font-size:13px;color:var(--green);font-weight:700">${fmt(p.sell)}</span>
+      </div>
+      <div style="font-size:11px;color:${p.qty<=5?'var(--red)':'var(--text3)'};margin-top:3px">
+        المتوفر: ${p.qty} وحدة
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function selectPos(i) {
+  posItem = stock[i];
+  document.getElementById('posQty').value = 1;
+  document.getElementById('posSelected').innerHTML =
+    `<div style="background:rgba(99,102,241,.08);border:1px solid rgba(99,102,241,.3);border-radius:8px;padding:12px 14px">
+      <div style="font-weight:700;font-size:14px;margin-bottom:4px">${posItem.name}</div>
+      <div style="font-size:12px;color:var(--text2)">
+        ${posItem.car||''} ${posItem.model?'— '+posItem.model:''}<br>
+        سعر البيع: <strong style="color:var(--green)">${fmt(posItem.sell)}</strong> &nbsp;|&nbsp;
+        المتوفر: <strong style="color:${posItem.qty<=5?'var(--red)':'var(--text)'}">${posItem.qty}</strong>
+      </div>
+    </div>`;
+  updatePosTotals();
+  renderPosList();
+}
+
+function updatePosTotals() {
+  if (!posItem) return;
+  const q = parseInt(document.getElementById('posQty').value) || 1;
+  const total  = posItem.sell * q;
+  const profit = (posItem.sell - posItem.buy) * q;
+  document.getElementById('posTotal').textContent  = fmt(total);
+  document.getElementById('posProfit').textContent = fmt(profit);
+  document.getElementById('posTotals').style.display = 'block';
+}
+
+function completeSale() {
+  if (!posItem) { toast('اختر قطعة أولاً', 'error'); return; }
+  const qty = parseInt(document.getElementById('posQty').value) || 1;
+  if (qty <= 0)         { toast('الكمية يجب أن تكون أكبر من صفر', 'error'); return; }
+  if (qty > posItem.qty){ toast(`الكمية تتجاوز المتوفر (${posItem.qty} وحدة)`, 'error'); return; }
+
+  const customer = document.getElementById('posCustomer').value.trim();
+  invoiceNum++;
+
+  const sale = {
+    inv:      invoiceNum,
+    date:     new Date().toISOString(),
+    customer: customer || 'عميل',
+    name:     posItem.name,
+    code:     posItem.code || '',
+    car:      posItem.car  || '',
+    model:    posItem.model|| '',
+    qty,
+    buy:      posItem.buy,
+    sell:     posItem.sell,
+    total:    posItem.sell * qty,
+    profit:   (posItem.sell - posItem.buy) * qty
+  };
+
+  sales.unshift(sale);
+  const si = stock.indexOf(posItem);
+  stock[si].qty -= qty;
+  save();
+  updateAlerts();
+  renderDash();
+  showInvoice(sale);
+
+  /* reset POS */
+  posItem = null;
+  document.getElementById('posSelected').innerHTML = 'لم تختر قطعة بعد';
+  document.getElementById('posTotals').style.display = 'none';
+  document.getElementById('posCustomer').value = '';
+  document.getElementById('posSearch').value   = '';
+  document.getElementById('posQty').value      = 1;
+  renderPosList();
+  toast('تمت عملية البيع بنجاح ✓', 'success');
+}
+
+/* ═══════════════════════════════════════════════════
+   INVOICE
+═══════════════════════════════════════════════════ */
+function showInvoice(s) {
+  const tax   = s.total * 0.15;
+  const grand = s.total + tax;
+  document.getElementById('invoiceBox').innerHTML = `
+    <div class="invoice-header">
+      <div>
+        <div class="invoice-logo">🔧 Abu soos website</div>
+        <div style="font-size:12px;color:#666;margin-top:4px">نظام إدارة قطع السيارات المحترف</div>
+      </div>
+      <div class="invoice-meta">
+        <div style="margin-bottom:3px"><strong>رقم الفاتورة:</strong> #${s.inv}</div>
+        <div style="margin-bottom:3px"><strong>التاريخ:</strong> ${fmtDateTime(s.date)}</div>
+        <div><strong>العميل:</strong> ${s.customer}</div>
+      </div>
+    </div>
+    <table class="invoice-table">
+      <thead>
+        <tr><th>القطعة</th><th>رقم القطعة</th><th>نوع السيارة</th><th>الكمية</th><th>سعر الوحدة</th><th>الإجمالي</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>${s.name}</strong>${s.model?`<br><span style="font-size:11px;color:#666">${s.model}</span>`:''}</td>
+          <td>${s.code || '—'}</td>
+          <td>${s.car  || '—'}</td>
+          <td style="text-align:center;font-weight:700">${s.qty}</td>
+          <td>${s.sell.toFixed(2)}د.ا</td>
+          <td><strong>${s.total.toFixed(2)}د.ا</strong></td>
+        </tr>
+      </tbody>
+    </table>
+    <div style="margin-top:16px;border-top:1px solid #e2e8f0;padding-top:12px;max-width:280px;margin-right:auto">
+      <div class="invoice-total-row"><span>المبلغ الإجمالي</span><span>${s.total.toFixed(2)}د.ا</span></div>
+      <div class="invoice-total-row"><span>ضريبة القيمة المضافة (15%)</span><span>${tax.toFixed(2)}د.ا</span></div>
+      <div class="invoice-total-row big"><span>الإجمالي شامل الضريبة</span><span>${grand.toFixed(2)}د.ا</span></div>
+    </div>
+    <div style="margin-top:24px;text-align:center;font-size:11px;color:#999;border-top:1px solid #e2e8f0;padding-top:12px">
+      شكراً لتعاملكم معنا — موقع ابو سوس يرحب بكم | جميع الأسعار بالدينار الاردني
+    </div>`;
+  document.getElementById('invoiceModal').style.display = 'flex';
+}
+
+/* ═══════════════════════════════════════════════════
+   SALES LOG
+═══════════════════════════════════════════════════ */
+function renderLog() {
+  let list = getFilteredSales();
+
+  const tbody = document.getElementById('logBody');
+  if (!list.length) {
+    tbody.innerHTML = `<tr><td colspan="9" class="empty-row">لا توجد مبيعات مطابقة</td></tr>`;
+    document.getElementById('logFooter').textContent = '';
+    document.getElementById('logPagination').innerHTML = '';
+    return;
+  }
+
+  const pg = paginate(list, logPage);
+  logPage = pg.page;
+
+  let totIncome = 0, totProfit = 0;
+  list.forEach(s => { totIncome += s.total; totProfit += s.profit; });
+
+  tbody.innerHTML = pg.items.map((s, li) => {
+    const realFilteredIdx = pg.start - 1 + li;
+    return `<tr style="animation:slideIn .3s ease ${li * 0.02}s both">
+      <td><code style="color:var(--purple2);background:rgba(99,102,241,.1);padding:2px 6px;border-radius:4px">#${s.inv}</code></td>
+      <td style="font-size:12px">${fmtDate(s.date)}</td>
+      <td>${s.customer || '—'}</td>
+      <td>
+        <strong>${s.name}</strong>
+        ${s.car ? `<br><span style="font-size:11px;color:var(--text2)">${s.car}</span>` : ''}
+      </td>
+      <td style="text-align:center;font-weight:700">${s.qty}</td>
+      <td>${fmt(s.sell)}</td>
+      <td style="font-weight:700">${fmt(s.total)}</td>
+      <td style="color:var(--green);font-weight:700">${fmt(s.profit)}</td>
+      <td>
+        <div class="actions">
+          <button class="btn btn-xs btn-ghost" onclick='showInvoice(${JSON.stringify(s)})' title="عرض الفاتورة">🧾</button>
+          <button class="btn btn-xs btn-del" onclick="deleteSale(${realFilteredIdx})" title="حذف">🗑️</button>
+        </div>
+      </td>
+    </tr>`;
+  }).join('');
+
+  document.getElementById('logFooter').innerHTML =
+    `<span>${list.length} معاملة</span>
+     &nbsp;|&nbsp;
+     <span>إجمالي الإيرادات: <strong style="color:var(--text)">${fmt(totIncome)}</strong></span>
+     &nbsp;|&nbsp;
+     <span>إجمالي الأرباح: <strong style="color:var(--green)">${fmt(totProfit)}</strong></span>`;
+  renderPagination('logPagination', pg, 'goLogPage');
+}
+
+function goLogPage(p) { logPage = p; renderLog(); }
+
+function deleteSale(filteredIdx) {
+  const visibleSales = getFilteredSales();
+  const sale = visibleSales[filteredIdx];
+  const realIdx = sales.indexOf(sale);
+  if (realIdx === -1) return;
+  if (!confirm(`هل تريد حذف فاتورة #${sale.inv}؟`)) return;
+  sales.splice(realIdx, 1);
+  save();
+  renderLog();
+  renderDash();
+  toast('تم حذف سجل البيع', 'info');
+}
+
+function getFilteredSales() {
+  const q    = (document.getElementById('searchLog').value || '').toLowerCase();
+  const from = document.getElementById('logFrom').value;
+  const to   = document.getElementById('logTo').value;
+  return sales.filter(s => {
+    const d = s.date.slice(0, 10);
+    if (q && !String(s.inv).includes(q) && !(s.name||'').toLowerCase().includes(q) && !(s.customer||'').toLowerCase().includes(q)) return false;
+    if (from && d < from) return false;
+    if (to   && d > to)   return false;
+    return true;
+  });
+}
+
+function clearLogFilter() {
+  document.getElementById('searchLog').value = '';
+  document.getElementById('logFrom').value   = '';
+  document.getElementById('logTo').value     = '';
+  logPage = 1;
+  renderLog();
+}
+
+function exportCSV() {
+  if (!sales.length) { toast('لا توجد مبيعات للتصدير', 'info'); return; }
+  const headers = ['رقم الفاتورة','التاريخ','العميل','القطعة','نوع السيارة','الكمية','سعر البيع','الإجمالي','الربح'];
+  const rows = sales.map(s => [
+    s.inv,
+    fmtDate(s.date),
+    s.customer,
+    s.name,
+    s.car,
+    s.qty,
+    s.sell.toFixed(2),
+    s.total.toFixed(2),
+    s.profit.toFixed(2)
+  ]);
+  const csv = '\uFEFF' + [headers, ...rows].map(r => r.join(',')).join('\n');
+  const a = document.createElement('a');
+  a.href = 'data:text/csv;charset=utf-8,' + encodeURIComponent(csv);
+  a.download = 'sales_' + new Date().toISOString().slice(0,10) + '.csv';
+  a.click();
+  toast('تم تصدير ملف CSV بنجاح', 'success');
+}
+
+/* ═══════════════════════════════════════════════════
+   ALERTS
+═══════════════════════════════════════════════════ */
+function updateAlerts() {
+  const low = stock.filter(p => p.qty <= 5);
+  const n   = low.length;
+  document.getElementById('alertBadge').style.display  = n ? 'inline' : 'none';
+  document.getElementById('alertBadge').textContent     = n;
+  document.getElementById('alertPill').style.display   = n ? 'flex' : 'none';
+  document.getElementById('alertPillN').textContent     = n;
+}
+
+function renderAlerts() {
+  const low = stock.filter(p => p.qty <= 5);
+  const g   = document.getElementById('lowGrid');
+  if (!low.length) {
+    g.innerHTML = `
+      <div style="grid-column:1/-1;text-align:center;padding:40px;color:var(--text2)">
+        <div style="font-size:48px;margin-bottom:12px">✅</div>
+        <div style="font-size:16px;font-weight:700;color:var(--green)">المخزون بحالة ممتازة</div>
+        <div style="font-size:13px;margin-top:6px">لا توجد قطع تحتاج إعادة تعبئة</div>
+      </div>`;
+    document.getElementById('alertsPagination').innerHTML = '';
+    return;
+  }
+
+  const pg = paginate(low, alertsPage);
+  alertsPage = pg.page;
+
+  g.innerHTML = pg.items.map((p, i) => `
+    <div class="low-card" style="animation-delay:${i * 0.06}s">
+      <div style="font-size:10px;color:var(--red);letter-spacing:.08em;text-transform:uppercase;margin-bottom:6px;font-weight:700">⚠ نقص مخزون</div>
+      <div class="low-card-name">${p.name}</div>
+      <div class="low-card-qty">${p.qty === 0 ? 'نفد' : p.qty + ' وحدة'}</div>
+      <div class="low-card-sub" style="margin-top:6px">${p.car ? '🚗 ' + p.car : ''} ${p.code ? '· ' + p.code : ''}</div>
+      <div class="low-card-sub">📍 ${p.loc || 'موقع غير محدد'}</div>
+      <div class="low-card-sub">💰 سعر الشراء: ${fmt(p.buy)}</div>
+      <button class="btn btn-xs btn-edit" style="margin-top:10px;width:100%;justify-content:center" onclick="openEditModal(${stock.indexOf(p)});showPage('stock',document.querySelectorAll('.nav-item')[1])">
+        تحديث المخزون
+      </button>
+    </div>`).join('');
+  renderPagination('alertsPagination', pg, 'goAlertsPage');
+}
+
+function goAlertsPage(p) { alertsPage = p; renderAlerts(); }
+
+/* ═══════════════════════════════════════════════════
+   DASHBOARD
+═══════════════════════════════════════════════════ */
+function renderDash() {
+  const today = new Date().toDateString();
+  const month = new Date().getMonth();
+  const year  = new Date().getFullYear();
+
+  const todaySales = sales.filter(s => new Date(s.date).toDateString() === today);
+  const monthSales = sales.filter(s => {
+    const d = new Date(s.date);
+    return d.getMonth() === month && d.getFullYear() === year;
+  });
+
+  const totalInvValue  = stock.reduce((a, p) => a + p.qty * p.buy, 0);
+  const todayRevenue   = todaySales.reduce((a, s) => a + s.total, 0);
+  const monthProfit    = monthSales.reduce((a, s) => a + s.profit, 0);
+  const todayCount     = todaySales.length;
+
+  const kpis = [
+    { label: 'إجمالي القطع',    val: stock.length,    icon: '📦', color: 'var(--purple)', sub: 'صنف في المخزون',         isCurrency: false },
+    { label: 'قيمة المخزون',    val: totalInvValue,   icon: '💰', color: 'var(--amber)',  sub: 'إجمالي تكلفة المخزون',  isCurrency: true  },
+    { label: 'إيرادات اليوم',   val: todayRevenue,    icon: '🛒', color: 'var(--teal)',   sub: `${todayCount} عملية بيع`,isCurrency: true  },
+    { label: 'أرباح الشهر',     val: monthProfit,     icon: '📈', color: 'var(--green)',  sub: `${monthSales.length} عملية هذا الشهر`, isCurrency: true }
+  ];
+
+  document.getElementById('kpiGrid').innerHTML = kpis.map((k, i) => `
+    <div class="kpi-card" style="--accent:${k.color};animation-delay:${i * 0.08}s">
+      <div class="kpi-icon">${k.icon}</div>
+      <div class="kpi-val" style="color:${k.color}">${k.isCurrency ? fmt(k.val) : k.val}</div>
+      <div class="kpi-label">${k.label}</div>
+      <div class="kpi-change">${k.sub}</div>
+    </div>`).join('');
+
+  /* Top 5 best sellers */
+  const sold = {};
+  sales.forEach(s => { sold[s.name] = (sold[s.name] || 0) + s.qty; });
+  const top = Object.entries(sold).sort((a, b) => b[1] - a[1]).slice(0, 5);
+  const maxSold = top[0]?.[1] || 1;
+
+  const tEl = document.getElementById('topSales');
+  if (!top.length) {
+    tEl.innerHTML = `<p style="color:var(--text2);font-size:13px;padding:12px 0">لا توجد مبيعات بعد</p>`;
+  } else {
+    tEl.innerHTML = top.map(([name, qty], i) => {
+      const pct = (qty / maxSold * 100).toFixed(0);
+      return `<div style="margin-bottom:12px">
+        <div style="display:flex;justify-content:space-between;margin-bottom:4px;font-size:13px">
+          <span><strong style="color:var(--purple2)">#${i+1}</strong> &nbsp;${name}</span>
+          <span style="color:var(--green);font-weight:700">${qty} وحدة</span>
+        </div>
+        <div style="background:var(--bg3);border-radius:4px;height:5px">
+          <div style="background:linear-gradient(90deg,var(--purple),var(--teal));height:5px;border-radius:4px;width:${pct}%;transition:width .6s ease"></div>
+        </div>
+      </div>`;
+    }).join('');
+  }
+
+  /* Recent 6 sales */
+  const rEl = document.getElementById('recentSales');
+  const recent = sales.slice(0, 6);
+  if (!recent.length) {
+    rEl.innerHTML = `<p style="color:var(--text2);font-size:13px;padding:12px 0">لا توجد مبيعات بعد</p>`;
+  } else {
+    rEl.innerHTML = recent.map(s => `
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-bottom:1px solid var(--border);font-size:13px">
+        <div>
+          <div style="font-weight:600">${s.name}</div>
+          <div style="font-size:11px;color:var(--text2);margin-top:2px">
+            #${s.inv} · ${fmtDate(s.date)} · ${s.customer}
+          </div>
+        </div>
+        <span style="color:var(--green);font-weight:700;white-space:nowrap">${fmt(s.total)}</span>
+      </div>`).join('');
+  }
+
+  document.getElementById('dashDateSub').textContent =
+    new Date().toLocaleDateString('ar-SA', { weekday:'long', year:'numeric', month:'long', day:'numeric' });
+}
+
+/* ═══════════════════════════════════════════════════
+   INIT
+═══════════════════════════════════════════════════ */
+document.getElementById('topDate').textContent =
+  new Date().toLocaleDateString('ar-SA', { dateStyle: 'medium' });
+
+updateAlerts();
+renderDash();
+renderInventory();
+</script>
+</body>
+</html>
